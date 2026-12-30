@@ -3,10 +3,10 @@
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Rust code to image</title>
+        <title>Code to image</title>
         <meta
             name="claude:search"
-            content="A tool that turns a Rust code snippet into a syntax-highlighted image. Paste code, pick a colour theme and a monospace font, adjust the window frame and backdrop, check the live preview, then export a PNG. Similar to Carbon or ray.so, with a two-pane editor and preview layout."
+            content="A tool that turns a code snippet in Rust, Python, JavaScript, TypeScript, Go, C++, Java, SQL and other languages into a syntax-highlighted image. Paste code, pick a colour theme and a monospace font, adjust the window frame and backdrop, check the live preview, then export a PNG. Similar to Carbon or ray.so, with a two-pane editor and preview layout."
         />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
@@ -440,7 +440,7 @@
         <div class="app">
             <aside class="panel" aria-label="Settings">
                 <header>
-                    <h1>Rust code to image</h1>
+                    <h1>Code to image</h1>
                     <p class="lede">
                         Paste a snippet, tune the look, check the preview, then
                         export a PNG.
@@ -450,7 +450,9 @@
                 <section class="group">
                     <h2>Code</h2>
                     <div class="row">
-                        <label for="code">Rust source</label>
+                        <label for="lang">Language</label>
+<select id="lang" data-k="lang"></select>
+<label for="code">Source code</label>
                         <textarea
                             id="code"
                             data-k="code"
@@ -757,6 +759,7 @@
             </main>
         </div>
 
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
         <script>
             (function () {
                 "use strict";
@@ -798,6 +801,78 @@
                     "    }",
                     "}",
                 ].join("\n");
+
+                /* id: [name, file name, example] */
+                var LANGS = {
+                    rust: ["Rust", "main.rs", SAMPLE],
+                    python: ["Python", "main.py", 'def greet(name: str) -> str:\n    """Return a greeting."""\n    return f"Hello, {name}!"\n\n# Say hello\nprint(greet("world"))'],
+                    javascript: ["JavaScript", "index.js", 'const greet = (name) => `Hello, ${name}!`;\n\n// Say hello\nconsole.log(greet("world"));'],
+                    typescript: ["TypeScript", "index.ts", 'function greet(name: string): string {\n    return `Hello, ${name}!`;\n}\n\n// Say hello\nconsole.log(greet("world"));'],
+                    go: ["Go", "main.go", 'package main\n\nimport "fmt"\n\nfunc main() {\n    // Say hello\n    fmt.Println("Hello, world!")\n}'],
+                    java: ["Java", "Main.java", 'public class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello, world!");\n    }\n}'],
+                    c: ["C", "main.c", '#include <stdio.h>\n\nint main(void) {\n    printf("Hello, world!\\n");\n    return 0;\n}'],
+                    cpp: ["C++", "main.cpp", '#include <iostream>\n\nint main() {\n    std::cout << "Hello, world!\\n";\n}'],
+                    csharp: ["C#", "Program.cs", 'var name = "world";\n\n// Say hello\nConsole.WriteLine($"Hello, {name}!");'],
+                    kotlin: ["Kotlin", "Main.kt", 'fun main() {\n    val name = "world"\n    println("Hello, $name!")\n}'],
+                    swift: ["Swift", "main.swift", 'let name = "world"\nprint("Hello, \\(name)!")'],
+                    php: ["PHP", "index.php", '<?php\n$name = "world";\necho "Hello, $name!";'],
+                    ruby: ["Ruby", "main.rb", 'def greet(name)\n  "Hello, #{name}!"\nend\n\nputs greet("world")'],
+                    sql: ["SQL", "query.sql", "SELECT name, COUNT(*) AS total\nFROM orders\nWHERE status = 'paid'\nGROUP BY name\nORDER BY total DESC;"],
+                    bash: ["Shell", "script.sh", '#!/usr/bin/env bash\nname="world"\necho "Hello, $name!"'],
+                    xml: ["HTML / XML", "index.html", '<main class="card">\n  <h1>Hello, world!</h1>\n</main>'],
+                    css: ["CSS", "styles.css", '.card {\n  padding: 1rem;\n  border-radius: 8px;\n}'],
+                    json: ["JSON", "data.json", '{\n  "name": "world",\n  "count": 3\n}'],
+                    yaml: ["YAML", "config.yaml", 'name: world\nitems:\n  - one\n  - two'],
+                    plaintext: ["Plain text", "notes.txt", "Hello, world!"],
+                };
+
+                /* highlight.js class -> theme colour */
+                var HL = {
+                    comment: "comment", quote: "comment", doctag: "comment",
+                    keyword: "keyword", "selector-tag": "keyword", name: "keyword",
+                    string: "string", regexp: "string", addition: "string",
+                    number: "number", literal: "constant", symbol: "constant",
+                    type: "type", built_in: "type", class_: "type", "selector-class": "type", "selector-id": "type",
+                    title: "fn", function_: "fn", section: "fn",
+                    meta: "attr", attr: "prop", attribute: "prop", property: "prop",
+                    variable: "lifetime", "template-variable": "lifetime",
+                    operator: "op", punctuation: "punct", subst: "plain", deletion: "keyword",
+                };
+                function highlightTokens(src) {
+                    if (state.lang === "rust") return tokenize(src);
+                    if (!window.hljs || !hljs.getLanguage(state.lang))
+                        return [{ t: src, c: "plain" }];
+                    var box = document.createElement("template");
+                    box.innerHTML = hljs.highlight(src, { language: state.lang, ignoreIllegals: true }).value;
+                    var out = [];
+                    (function walk(node, cls) {
+                        node.childNodes.forEach(function (child) {
+                            if (child.nodeType === 3) {
+                                out.push({ t: child.nodeValue, c: cls });
+                                return;
+                            }
+                            var next = cls;
+                            (child.getAttribute("class") || "").split(" ").forEach(function (name) {
+                                name = name.replace("hljs-", "");
+                                if (Object.prototype.hasOwnProperty.call(HL, name)) next = HL[name];
+                            });
+                            walk(child, next);
+                        });
+                    })(box.content, "plain");
+                    return out;
+                }
+                function isExample(code) {
+                    return Object.keys(LANGS).some(function (k) {
+                        return LANGS[k][2] === code;
+                    });
+                }
+                function langChanged(old) {
+                    var next = LANGS[state.lang];
+                    if (isExample(state.code)) state.code = next[2];
+                    if (state.title === LANGS[old][1]) state.title = next[1];
+                    state.highlight = "";
+                    syncUI();
+                }
 
                 var THEMES = [
                     {
@@ -1064,6 +1139,7 @@
                 ];
 
                 var DEFAULTS = {
+                    lang: "rust",
                     code: SAMPLE,
                     tabSize: 4,
                     dedent: true,
@@ -1087,7 +1163,7 @@
                     bgB: "#c2255c",
                     backdropPad: 56,
                     scale: 2,
-                    filename: "rust-snippet",
+                    filename: "code-snippet",
                 };
                 var KEY = "rust-to-image-v1";
 
@@ -1120,6 +1196,8 @@
                         })
                     )
                         s.theme = DEFAULTS.theme;
+                    if (!Object.prototype.hasOwnProperty.call(LANGS, s.lang))
+                        s.lang = DEFAULTS.lang;
                     return s;
                 }
                 var state = loadState();
@@ -1177,7 +1255,7 @@
                 }
                 function safeName(n) {
                     n = (n || "").replace(/[^\p{L}\p{N} ._-]/gu, "").trim();
-                    return n || "rust-snippet";
+                    return n || "code-snippet";
                 }
 
                 /* ---------- Rust tokenizer ---------- */
@@ -1521,7 +1599,7 @@
 
                 function layout() {
                     var src = prepSource();
-                    var lines = toLines(tokenize(src));
+                    var lines = toLines(highlightTokens(src));
                     var size = state.size;
                     mctx.font = size + "px " + fontFamily();
                     var charW = mctx.measureText("MMMMMMMMMM").width / 10;
@@ -1878,6 +1956,11 @@
                     $("presetRow").hidden = state.backdrop !== "gradient";
                 }
 
+                // language options
+                Object.keys(LANGS).forEach(function (k) {
+                    $("lang").add(new Option(LANGS[k][0], k));
+                });
+
                 // font options
                 (function () {
                     var sel = $("font");
@@ -2017,7 +2100,9 @@
                     var el = e.target;
                     if (el.dataset && el.dataset.k) {
                         var k = el.dataset.k;
+                        var old = state[k];
                         state[k] = readEl(el);
+                        if (k === "lang" && old !== state[k]) langChanged(old);
                         updateOutputs();
                         updateVisibility();
                         if (k === "font" || k === "customFont") fontChanged();
@@ -2045,8 +2130,8 @@
                     scheduleRender();
                 });
                 $("sampleBtn").addEventListener("click", function () {
-                    state.code = SAMPLE;
-                    $("code").value = SAMPLE;
+                    state.code = LANGS[state.lang][2];
+                    $("code").value = state.code;
                     scheduleRender();
                 });
 
